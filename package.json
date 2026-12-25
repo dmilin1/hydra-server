@@ -21,7 +21,7 @@
     "ai": "7.0.172",
     "drizzle-orm": "0.45.4",
     "expo-server-sdk": "8.0.0",
-    "hono": "4.13.18",
+    "hono": "4.13.26",
     "jsonrepair": "3.15.0",
     "zod": "4.6.7"
   },
