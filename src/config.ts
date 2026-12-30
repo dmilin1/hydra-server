@@ -43,6 +43,11 @@ export interface Config {
     };
     /** Per-customer monthly cap on Pro features. Null means unlimited. */
     readonly monthlyLimitUsd: number | null;
+    /**
+     * The same cap for lifetime customers, who pay once but cost money every
+     * month. Null means unlimited.
+     */
+    readonly lifetimeMonthlyLimitUsd: number | null;
     readonly freeDailyBudgetUsd: number;
   };
   readonly pollIntervalMs: number;
@@ -117,6 +122,7 @@ const envSchema = z.object({
   OPENAI_SUMMARY_MODEL: optionalString,
   OPENAI_FILTER_MODEL: optionalString,
   AI_MONTHLY_LIMIT_USD: nonNegativeNumber,
+  AI_LIFETIME_MONTHLY_LIMIT_USD: nonNegativeNumber,
   AI_FREE_DAILY_BUDGET_USD: nonNegativeNumber,
   POLL_INTERVAL_MS: intInRange(5_000, 24 * 60 * 60 * 1000),
   POLL_CONCURRENCY: intInRange(1, 1024),
@@ -195,6 +201,7 @@ export function loadConfig(env: Env): Config {
   if (!parsed.success || problems.length > 0) throw new ConfigError(problems);
   const e = parsed.data;
   const isProduction = e.NODE_ENV === "production";
+  const monthlyLimitUsd = e.AI_MONTHLY_LIMIT_USD ?? (mode === "official" ? 2 : null);
 
   if (mode === "official" && !e.WEBSHARE_TOKEN) {
     warnings.push("WEBSHARE_TOKEN is not set: Reddit requests go direct with no proxy");
@@ -249,7 +256,11 @@ export function loadConfig(env: Env): Config {
         filter: e.AI_MODEL_FILTER ?? legacyModels.OPENAI_FILTER_MODEL ?? null,
         answer: e.AI_MODEL_ANSWER ?? null,
       },
-      monthlyLimitUsd: e.AI_MONTHLY_LIMIT_USD ?? (mode === "official" ? 2 : null),
+      monthlyLimitUsd,
+      // By default, lowering the regular cap below $1 lowers this one too.
+      lifetimeMonthlyLimitUsd:
+        e.AI_LIFETIME_MONTHLY_LIMIT_USD ??
+        (mode === "official" ? Math.min(1, monthlyLimitUsd ?? 1) : null),
       freeDailyBudgetUsd: e.AI_FREE_DAILY_BUDGET_USD ?? 5,
     },
     pollIntervalMs: e.POLL_INTERVAL_MS ?? 120_000,

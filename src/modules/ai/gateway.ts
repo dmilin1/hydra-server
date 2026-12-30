@@ -212,8 +212,9 @@ export function createAiGateway(
     if (customerId === undefined) {
       throw new Error(`runAI(${feature}): a Pro feature needs a customerId`);
     }
-    entitlements.requirePro(customerId);
-    const limit = deps.config.ai.monthlyLimitUsd;
+    const customer = entitlements.requirePro(customerId);
+    const { monthlyLimitUsd, lifetimeMonthlyLimitUsd } = deps.config.ai;
+    const limit = entitlements.isLifetime(customer) ? lifetimeMonthlyLimitUsd : monthlyLimitUsd;
     if (limit !== null && monthSpendUsd(deps.db, customerId, deps.clock.now()) >= limit) {
       deps.metrics.inc(`ai.monthly_limit.${feature}`);
       throw new TooManyRequests(MONTHLY_LIMIT_MESSAGE);

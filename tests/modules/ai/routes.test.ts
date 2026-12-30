@@ -13,6 +13,7 @@ import {
   TYPESAFE_DECIDE_URL,
   type TypeSafeRequest,
   typesafeDecisions,
+  fakeEntitlements,
 } from "../../helpers/ai";
 
 const KEYS = { GROQ_API_KEY: "gsk-test", OPENAI_API_KEY: "sk-test" };
@@ -180,6 +181,24 @@ describe("POST /api/ai/summarizePostDetails", () => {
     expect(res.status).toBe(429);
     expect(await res.text()).toBe("Monthly usage limit exceeded");
     expect(d.fetch.calls).toHaveLength(0);
+  });
+
+  test("lifetime customers have their own monthly cap", async () => {
+    const d = await setup({ AI_MONTHLY_LIMIT_USD: "2", AI_LIFETIME_MONTHLY_LIMIT_USD: "1" });
+    d.sqlite.run(
+      "INSERT INTO ai_usage_monthly (customer_id, month, request_count, cost_usd) VALUES (?, '2026-11', 50, 1.0)",
+      [PRO_CUSTOMER],
+    );
+    d.fetch.on("POST", GROQ_CHAT_URL, groqChat({ content: "fine" }));
+
+    const subscriber = await post(aiApp(d).app, "/api/ai/summarizePostDetails", summaryBody);
+    expect(subscriber.status).toBe(200);
+
+    const entitlements = fakeEntitlements([PRO_CUSTOMER], [PRO_CUSTOMER]);
+    const { app } = aiApp(d, { entitlements });
+    const lifetime = await post(app, "/api/ai/summarizePostDetails", summaryBody);
+    expect(lifetime.status).toBe(429);
+    expect(await lifetime.text()).toBe("Monthly usage limit exceeded");
   });
 
   test("last month's spend does not count against the cap", async () => {

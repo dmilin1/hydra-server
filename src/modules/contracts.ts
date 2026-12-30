@@ -22,6 +22,11 @@ export interface EntitlementService {
   /** selfhost || (is_pro && (pro_expires_at == null || pro_expires_at > now)) */
   isEntitled(customer: CustomerRow, now: number): boolean;
   /**
+   * Pro that RevenueCat confirmed never expires. A legacy import also has no
+   * expiry until its first check, so it doesn't count. Always false in selfhost mode.
+   */
+  isLifetime(customer: CustomerRow): boolean;
+  /**
    * The gate for Pro routes. Returns the customer, or throws
    * Forbidden("Customer is not subscribed").
    * It decides from the DB alone and never waits on RevenueCat. Denying a Pro

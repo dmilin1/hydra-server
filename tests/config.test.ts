@@ -18,6 +18,10 @@ function problemsOf(env: Env): string[] {
   throw new Error("expected loadConfig to throw");
 }
 
+function lifetimeCap(env: Record<string, string>): number | null {
+  return loadConfig({ ...officialEnv, ...env }).ai.lifetimeMonthlyLimitUsd;
+}
+
 describe("loadConfig", () => {
   test("missing ENCRYPTION_KEY fails", () => {
     const problems = problemsOf({ HYDRA_MODE: "selfhost" });
@@ -64,8 +68,15 @@ describe("loadConfig", () => {
     const config = loadConfig(officialEnv);
     expect(config.mode).toBe("official");
     expect(config.ai.monthlyLimitUsd).toBe(2);
+    expect(config.ai.lifetimeMonthlyLimitUsd).toBe(1);
     expect(config.warnings.some((w) => w.includes("WEBSHARE_TOKEN"))).toBe(true);
     expect(config.warnings.some((w) => w.includes("REVENUECAT_WEBHOOK_SECRET"))).toBe(true);
+  });
+
+  test("the lifetime cap defaults to at most the regular one, and can be set on its own", () => {
+    expect(lifetimeCap({ AI_MONTHLY_LIMIT_USD: "5" })).toBe(1);
+    expect(lifetimeCap({ AI_MONTHLY_LIMIT_USD: "0.5" })).toBe(0.5);
+    expect(lifetimeCap({ AI_LIFETIME_MONTHLY_LIMIT_USD: "1.5" })).toBe(1.5);
   });
 
   test("selfhost mode needs no RevenueCat and has no monthly cap", () => {
@@ -73,6 +84,7 @@ describe("loadConfig", () => {
     expect(config.mode).toBe("selfhost");
     expect(config.revenuecat.projectId).toBeNull();
     expect(config.ai.monthlyLimitUsd).toBeNull();
+    expect(config.ai.lifetimeMonthlyLimitUsd).toBeNull();
     expect(config.warnings.some((w) => w.includes("WEBSHARE_TOKEN"))).toBe(false);
   });
 

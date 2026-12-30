@@ -69,6 +69,33 @@ describe("isEntitled", () => {
   });
 });
 
+describe("isLifetime", () => {
+  test("official: Pro with no expiry, once RevenueCat has confirmed it", async () => {
+    const service = await official();
+    seed("c1", { isPro: true, proExpiresAt: null, entitlementSource: "legacy_import" });
+    expect(service.isLifetime(service.requirePro("c1"))).toBe(false);
+
+    deps.fetch.on("GET", rcCustomerUrl("c1"), rcCustomer([{ expires_at: null }]));
+    await service.refreshNow("c1");
+    expect(service.isLifetime(service.requirePro("c1"))).toBe(true);
+  });
+
+  test("official: subscribers and customers without Pro are not lifetime", async () => {
+    const service = await official();
+    const base = { ...seed("c1"), entitlementSource: "revenuecat" };
+    const expires = deps.clock.now() + 30 * DAY;
+    expect(service.isLifetime({ ...base, isPro: true, proExpiresAt: expires })).toBe(false);
+    expect(service.isLifetime({ ...base, isPro: false, proExpiresAt: null })).toBe(false);
+  });
+
+  test("selfhost: never lifetime", async () => {
+    deps = await testDeps();
+    const service = createEntitlementService(deps);
+    const base = seed("c1", { isPro: true, entitlementSource: "revenuecat" });
+    expect(service.isLifetime(base)).toBe(false);
+  });
+});
+
 describe("ensureCustomer / requirePro", () => {
   test("ensureCustomer upserts and is idempotent; rejects invalid ids", async () => {
     const service = await official();

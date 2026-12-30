@@ -67,7 +67,10 @@ function customerRow(customerId: string, isPro: boolean): CustomerRow {
 }
 
 /** requirePro passes only for the given customer ids. */
-export function fakeEntitlements(pro: readonly string[] = [PRO_CUSTOMER]): EntitlementService & {
+export function fakeEntitlements(
+  pro: readonly string[] = [PRO_CUSTOMER],
+  lifetime: readonly string[] = [],
+): EntitlementService & {
   requirePro: (customerId: string) => CustomerRow;
   calls: string[];
 } {
@@ -79,6 +82,7 @@ export function fakeEntitlements(pro: readonly string[] = [PRO_CUSTOMER]): Entit
     getCustomer: (id) => customerRow(id, proSet.has(id)),
     refreshIfStale: async () => {},
     isEntitled: (customer) => customer.isPro,
+    isLifetime: (customer) => lifetime.includes(customer.customerId),
     requirePro: (id) => {
       calls.push(id);
       if (!proSet.has(id)) throw new Forbidden("Customer is not subscribed");

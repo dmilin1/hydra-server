@@ -159,6 +159,15 @@ export function createEntitlementService(
     return customer.isPro && (customer.proExpiresAt == null || customer.proExpiresAt > now);
   }
 
+  function isLifetime(customer: CustomerRow): boolean {
+    return (
+      !selfhost &&
+      customer.isPro &&
+      customer.proExpiresAt == null &&
+      customer.entitlementSource === ENTITLEMENT_SOURCE_REVENUECAT
+    );
+  }
+
   async function doRefresh(customerId: string): Promise<RefreshOutcome> {
     if (!client) return { ok: false, kind: "not_configured" };
     if (clock.now() < rateLimitedUntil) {
@@ -368,6 +377,7 @@ export function createEntitlementService(
     getCustomer,
     refreshIfStale,
     isEntitled,
+    isLifetime,
     requirePro,
     refreshNow,
     refreshKnownInBackground,
